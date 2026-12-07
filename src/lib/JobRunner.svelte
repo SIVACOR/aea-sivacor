@@ -329,7 +329,8 @@
         if (requestedDiskGb !== null && requestedDiskGb > 0) {
             parts.push(`+${volumeGrantedGb ?? requestedDiskGb} GB scratch disk`);
         }
-        const secretCount = Object.keys(jobSecrets).length;
+        // Counted as submitted: a blank row is not a secret.
+        const secretCount = Object.keys(filledSecrets(jobSecrets)).length;
         if (secretCount > 0) {
             parts.push(`${secretCount} secret${secretCount === 1 ? "" : "s"}`);
         }
@@ -786,6 +787,45 @@
         jobSecrets = { ...jobSecrets, "": "" };
     }
 
+    /**
+     * A secret's name, as the server's `env_secrets` schema requires it
+     * (girder-sivacor `rest.py`), which refuses anything else with a 400. Each
+     * secret becomes a variable in the analysis container: Docker rejects an
+     * empty name only after a worker has booted and pulled the image
+     * (2026-12-07), and quietly turns "A=B" into A set to "B=value".
+     */
+    const SECRET_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+    /** The secrets to submit. A row left wholly blank is a stray "Add secret". */
+    function filledSecrets(
+        secrets: Record<string, string>,
+    ): Record<string, string> {
+        return Object.fromEntries(
+            Object.entries(secrets).filter(
+                ([key, value]) => key !== "" || value !== "",
+            ),
+        );
+    }
+
+    /** Why `secrets` cannot be submitted, or null if they can. */
+    function secretProblem(secrets: Record<string, string>): string | null {
+        for (const [key, value] of Object.entries(secrets)) {
+            if (key === "") {
+                return "A secret has a value but no name.";
+            }
+            if (!SECRET_NAME.test(key)) {
+                return (
+                    `"${key}" cannot be a secret's name. Use letters, digits ` +
+                    "and underscores, not starting with a digit."
+                );
+            }
+            if (value === "") {
+                return `The secret ${key} has no value.`;
+            }
+        }
+        return null;
+    }
+
     function updateSecretKey(oldKey: string, newKey: string) {
         const updated: Record<string, string> = {};
         for (const [k, v] of Object.entries(jobSecrets)) {
@@ -863,6 +903,16 @@
             }
         }
 
+        const secrets = filledSecrets(jobSecrets);
+        const problem = secretProblem(secrets);
+        if (problem) {
+            // The rows are in the folded panel, and the user has to see the
+            // one to fix.
+            advancedOpen = true;
+            await failValidation(problem);
+            return;
+        }
+
         // Last, because it is the only guard whose answer depends on a server
         // fetch: a quota that failed to load leaves volumeProblem null and the
         // server rules on the request instead, which is the same outcome as
@@ -890,7 +940,7 @@
             const response = await submitJob(
                 uploadedFileId,
                 validConfig,
-                jobSecrets,
+                secrets,
                 selectedMemoryGb,
                 requestedDiskGb,
             );
