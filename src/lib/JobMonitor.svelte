@@ -222,6 +222,10 @@
         sig_file_id: { label: "TRS Signature", success: true },
         tro_file_id: { label: "TRO Declaration", success: true },
         tsr_file_id: { label: "Trusted Timestamp", success: true },
+        // The key every arrangement's hmac-sha256 was computed with. Deliberately
+        // not inside the Replicated Package, which is what gets shared: with it,
+        // anyone can test guesses about data .sivacorignore removed.
+        hmac_key_file_id: { label: "TRO HMAC Key (keep private)", success: true },
         stdout_file_id: { label: "Run output log", success: false },
         stderr_file_id: { label: "Run error log", success: false },
         replpack_file_id: { label: "Replicated Package", success: true },
