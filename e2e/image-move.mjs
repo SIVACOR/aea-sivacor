@@ -23,7 +23,7 @@ const check = (name, ok, detail) => {
 
 const AFTER_MOVE = {
     'sscng/stata18_5-mp': ['2025-02-26', '2024-12-18'],
-    'rocker/r-ver': ['4.6.1'],
+    'rocker/r-ver': ['4.6.2'],
 };
 const BOTH = { ...AFTER_MOVE, 'dataeditors/stata18_5-mp': ['2025-02-26'] };
 
@@ -64,7 +64,7 @@ let text = await importFile(
     image_tag: "2025-02-26"
     main_file: main.do
   - image_name: rocker/r-ver
-    image_tag: "4.6.1"
+    image_tag: "4.6.2"
     main_file: main.R
 `,
     ),
