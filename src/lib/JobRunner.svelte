@@ -298,8 +298,16 @@
 
     /**
      * Opt-in keyed hashing (girder-sivacor#180). Off by default: the TRO is
-     * then plain sha256 throughout and there is no key to keep. Component
-     * state, like the disk request, so it is not carried across a reload.
+     * then plain sha256 throughout and there is no key to keep.
+     *
+     * Remembered in localStorage, unlike the disk request, because the two
+     * fail differently when forgotten. This component is recreated on every
+     * "Delete & Try Again" and reload, while the steps come back from
+     * localStorage -- so a retry looks like the previous run. A forgotten disk
+     * request fails loudly; a forgotten switch runs to success and signs a TRO
+     * holding plain sha256 fingerprints of the data .sivacorignore removed,
+     * which cannot be undone. Remembering it when it is not needed costs one
+     * extra key file.
      */
     let keyedHashing = false;
 
@@ -418,6 +426,7 @@
         // workflow-level, and folding it into that array would mean migrating
         // every previously-saved value.
         memoryGb: "sivacor_worker_size",
+        keyedHashing: "sivacor_keyed_hashing",
     };
 
     /**
@@ -558,6 +567,23 @@
         volumeQuota = quota && !targeted ? { ...quota, enabled: false } : quota;
     }
 
+    function loadKeyedHashing() {
+        try {
+            keyedHashing =
+                localStorage.getItem(STORAGE_KEYS.keyedHashing) === "true";
+        } catch (error) {
+            console.warn("Failed to load the keyed-hashing choice:", error);
+        }
+    }
+
+    function saveKeyedHashing(on: boolean) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.keyedHashing, String(on));
+        } catch (error) {
+            console.warn("Failed to save the keyed-hashing choice:", error);
+        }
+    }
+
     function saveWorkerSize() {
         try {
             localStorage.setItem(
@@ -578,7 +604,16 @@
         saveWorkerSize();
     }
 
+    // Both values, off included: switching it off is a choice to remember
+    // too. An import writes through here like a click does.
+    $: if (!isInitializing) {
+        saveKeyedHashing(keyedHashing);
+    }
+
     onMount(async () => {
+        // First and synchronous, while `isInitializing` still holds back the
+        // save above.
+        loadKeyedHashing();
         // Before the images, so `isInitializing` still covers it and settling
         // on a remembered rung does not immediately write it back. In parallel
         // with the quota: two independent reads of two different endpoints, and
@@ -1580,9 +1615,10 @@
                     <div class="input-hint" id="keyed-hashing-hint">
                         For packages with confidential data that
                         <code>.sivacorignore</code> removes. Every file is
-                        fingerprinted with a secret key only you receive, so
-                        nobody can confirm a guess about what a removed file
-                        contained. Anyone can still check the published package.
+                        fingerprinted with a secret key you receive, so
+                        nobody without it can confirm a guess about what a
+                        removed file contained. Anyone can still check the
+                        published package.
                         Leave off for standard SHA-256 fingerprints and no key
                         to keep.
                     </div>

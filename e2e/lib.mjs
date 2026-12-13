@@ -174,6 +174,55 @@ export async function setSetting(token, key, value) {
     return stored;
 }
 
+/**
+ * Run `cleanup` if the scenario dies before its own tidy-up: on a crash (a
+ * rejected top-level await lands as an uncaught exception) and on Ctrl-C.
+ * Left behind, armed settings or an active submission break every scenario
+ * that runs next, in ways that name nothing about this one. Once only; a second
+ * Ctrl-C while it runs exits at once.
+ */
+export function onAbort(cleanup) {
+    const run = async (reason, code) => {
+        console.error(reason);
+        process.once('SIGINT', () => process.exit(130));
+        await cleanup().catch((e) => console.error('cleanup failed:', e));
+        process.exit(code);
+    };
+    process.once('uncaughtException', (err) => run(err, 1));
+    process.once('SIGINT', () => run('interrupted, cleaning up', 130));
+}
+
+/**
+ * Cancel every submission of the token's account still in flight.
+ *
+ * One cancelled before prepare_submission ran -- still waiting for a worker or
+ * for assignment -- has no submission folder, so "Delete & Run New Job" has
+ * nothing to delete and the monitor keeps reopening it on every load, hiding
+ * the form from the next scenario. That job is deleted outright. One with a
+ * folder stays cancelled, for the UI's own delete to remove.
+ */
+export async function cancelActiveSubmissions(token) {
+    const types = encodeURIComponent(JSON.stringify(['sivacor_submission']));
+    const statuses = encodeURIComponent(JSON.stringify([0, 1, 2]));
+    const jobs = await apiGet(`/job?types=${types}&statuses=${statuses}&limit=50`, token);
+    if (!jobs.length) return;
+    const headers = { 'Girder-Token': token };
+    const collections = await apiGet('/collection?text=Submissions', token);
+    const root = collections.find((c) => c.name === 'Submissions');
+    const folders = root
+        ? await apiGet(`/folder?parentType=collection&parentId=${root._id}&limit=0`, token)
+        : [];
+    for (const job of jobs) {
+        await fetch(`${API}/job/${job._id}/cancel`, { method: 'PUT', headers });
+        if (!folders.some((f) => f.meta?.job_id === job._id)) {
+            await fetch(`${API}/job/${job._id}`, { method: 'DELETE', headers });
+            console.error(`  cancelled and deleted leftover submission ${job._id} (no folder)`);
+        } else {
+            console.error(`  cancelled leftover submission ${job._id}`);
+        }
+    }
+}
+
 /** Server-side truth about submissions, for cross-checking what the UI claims. */
 export async function listJobs(token, limit = 10) {
     const types = encodeURIComponent(JSON.stringify(['sivacor_submission']));

@@ -10,6 +10,7 @@ import {
     apiGet,
     getMemberToken,
     getToken,
+    onAbort,
     open,
     openAdvanced,
     resetToRunner,
@@ -70,11 +71,7 @@ const restoreSettings = async () => {
     await setSetting(setupToken, 'sivacor.worker_sizes', originalSizes);
     await setSetting(setupToken, 'sivacor.targeted_assignment', originalTargeted);
 };
-process.once('uncaughtException', async (err) => {
-    console.error(err);
-    await restoreSettings().catch((e) => console.error('restore failed:', e));
-    process.exit(1);
-});
+onAbort(restoreSettings);
 
 const { page, close } = await open();
 await resetToRunner(page);

@@ -14,7 +14,9 @@ import path from 'path';
 import {
     API,
     apiGet,
+    cancelActiveSubmissions,
     getToken,
+    onAbort,
     open,
     resetToRunner,
     setKeyedHashing,
@@ -31,6 +33,9 @@ const check = (name, ok, detail) => {
 
 const TAG = '4.6.2'; // lib.mjs's default, spelled out for the import files below
 const token = await getToken();
+// The two runs below are real submissions; one left active blocks every
+// later scenario on this account.
+onAbort(() => cancelActiveSubmissions(token));
 const toggle = (page) => page.locator('#keyed-hashing-toggle');
 const digest = (page) => page.locator('.advanced-digest').innerText();
 
@@ -77,16 +82,22 @@ check('the hint mentions .sivacorignore',
 await setKeyedHashing(page, false);
 
 // -- import drives it -----------------------------------------------------
-const wf = path.join(os.tmpdir(), 'sivacor-e2e-keyed.yaml');
+// Each import under its own file name, and the wait is for *that* name in the
+// result: otherwise an import that never ran would leave the switch where the
+// previous one put it, and a check expecting no change would pass untested.
+let imports = 0;
 const importWith = async (line) => {
+    const name = `sivacor-e2e-keyed-${++imports}.yaml`;
+    const wf = path.join(os.tmpdir(), name);
     fs.writeFileSync(
         wf,
         `${line}stages:\n  - image_name: rocker/r-ver\n    image_tag: "${TAG}"\n    main_file: main.R\n`
     );
     await page.setInputFiles('#workflow-import-input', wf);
     await page.waitForFunction(
-        () => /Imported \d+ steps?|could not be imported/.test(document.body.innerText),
-        null,
+        (n) => /Imported \d+ steps?/.test(document.body.innerText) &&
+            document.body.innerText.includes(`from ${n}`),
+        name,
         { timeout: 60000 }
     );
     await sleep(300);
@@ -121,8 +132,17 @@ check('on: the key is offered as a download',
 const onYaml = await exportedYaml(page);
 check('on: the export carries keyed_hashing: true', /^keyed_hashing: true$/m.test(onYaml));
 
-// -- off: plain sha256, no key, nothing exported --------------------------
+// "Delete & Run New Job" recreates the form while the steps come back from
+// localStorage, so a switch that reset here would make the retry look like the
+// previous run while signing plain sha256 of the removed data.
 await resetToRunner(page);
+check('a retry keeps it on', await toggle(page).isChecked());
+check('and the digest says so', /keyed hashing/.test(await digest(page)), await digest(page));
+await page.reload({ waitUntil: 'networkidle' });
+await sleep(2500);
+check('so does a reload', await toggle(page).isChecked());
+
+// -- off: plain sha256, no key, nothing exported --------------------------
 const off = await submitJob(page, { keyedHashing: false });
 check('off: submit_job accepted it', off.status === 200, `HTTP ${off.status}`);
 check('off: the request does not send the field', off.sent && !('keyed_hashing' in off.sent),
@@ -137,9 +157,10 @@ check('off: no key download is offered',
     (await page.locator('.file-card', { hasText: 'TRO HMAC Key' }).count()) === 0);
 const offYaml = await exportedYaml(page);
 check('off: the export does not mention it', !/keyed_hashing/.test(offYaml));
-
-// Leave the account free for the next scenario.
 await resetToRunner(page);
+check('switching it off is remembered too', !(await toggle(page).isChecked()));
+
+// The reset above left the account with nothing in flight.
 await close();
 const failed = checks.filter((c) => !c.ok).length;
 console.log(`\n${checks.length - failed}/${checks.length} passed`);
