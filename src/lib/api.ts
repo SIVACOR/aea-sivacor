@@ -183,6 +183,12 @@ export interface WorkflowDefinition {
     stages: WorkflowStage[];
     env_secrets?: Array<{ key: string; value: string }>;
     resources?: WorkflowResources;
+    /**
+     * Opt-in keyed hashing (girder-sivacor#180): every arrangement is hashed
+     * with a per-submission HMAC key, and only the final one adds plain
+     * sha256. Absent means off.
+     */
+    keyed_hashing?: boolean;
 }
 
 /**
@@ -1067,9 +1073,12 @@ export function getFileDownloadUrl(fileId: string): string {
  *   Omitted when null for a stronger reason than memory's: on the server,
  *   absent is the only value that takes a path with no Cinder call in it, so
  *   sending 0 or null here would turn "no volume" into a refusal (V1).
+ * @param {boolean} keyedHashing - Opt in to keyed hashing. Sent only when
+ *   true, so an unchanged form sends exactly what it did before the option
+ *   existed, and the server's default (plain sha256) decides.
  * @returns {Promise<any>} The response object from the job creation endpoint.
  */
-export async function submitJob(fileId: string, config: JobStageConfig[], jobSecrets: Record<string, string> = {}, memoryGb: number | null = null, diskGb: number | null = null): Promise<JobDetails> {
+export async function submitJob(fileId: string, config: JobStageConfig[], jobSecrets: Record<string, string> = {}, memoryGb: number | null = null, diskGb: number | null = null, keyedHashing = false): Promise<JobDetails> {
     const endpoint = `/sivacor/submit_job`;
 
     // translate config object to match expected API format
@@ -1102,6 +1111,7 @@ export async function submitJob(fileId: string, config: JobStageConfig[], jobSec
             stages: transformedConfig,
             env_secrets: secretsList,
             ...(Object.keys(resources).length === 0 ? {} : { resources }),
+            ...(keyedHashing ? { keyed_hashing: true } : {}),
         }),
     });
 

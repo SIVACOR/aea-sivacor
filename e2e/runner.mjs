@@ -10,6 +10,7 @@ import {
     apiGet,
     getMemberToken,
     getToken,
+    onAbort,
     open,
     openAdvanced,
     resetToRunner,
@@ -29,7 +30,7 @@ fs.writeFileSync(
     wf,
     `stages:
   - image_name: rocker/r-ver
-    image_tag: "4.6.1"
+    image_tag: "4.6.2"
     main_file: main.R
     network_isolation: true
   - image_name: rocker/r-ver
@@ -62,6 +63,15 @@ await setSetting(setupToken, 'sivacor.worker_sizes', LADDER);
 // off. Nothing here submits a job, so arming it dispatches nothing.
 const originalTargeted = await apiGet('/system/setting?key=sivacor.targeted_assignment', setupToken);
 await setSetting(setupToken, 'sivacor.targeted_assignment', true);
+
+// Put both back even if a step below throws. Left armed, targeted assignment
+// strands every later submission on deploy-dev -- there is no controller to
+// assign it -- so the next scenario hangs in a way that names nothing here.
+const restoreSettings = async () => {
+    await setSetting(setupToken, 'sivacor.worker_sizes', originalSizes);
+    await setSetting(setupToken, 'sivacor.targeted_assignment', originalTargeted);
+};
+onAbort(restoreSettings);
 
 const { page, close } = await open();
 await resetToRunner(page);
@@ -274,7 +284,7 @@ const writeWorkflow = (memory) => {
   memory_gb: ${memory}
 stages:
   - image_name: rocker/r-ver
-    image_tag: "4.6.1"
+    image_tag: "4.6.2"
     main_file: main.R
 `
     );
@@ -357,8 +367,7 @@ check('the refused gated import does not move the picker',
     `${memberBefore} -> ${await asMember.page.locator('#worker-size-select').inputValue()}`);
 
 await asMember.close();
-await setSetting(setupToken, 'sivacor.worker_sizes', originalSizes);
-await setSetting(setupToken, 'sivacor.targeted_assignment', originalTargeted);
+await restoreSettings();
 const failed = checks.filter((c) => !c.ok).length;
 console.log(`\n${checks.length - failed}/${checks.length} passed`);
 process.exit(failed ? 1 : 0);

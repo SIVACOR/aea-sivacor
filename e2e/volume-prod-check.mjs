@@ -91,7 +91,7 @@ const workflowFile = (diskGb) => {
   disk_gb: ${diskGb}
 stages:
   - image_name: rocker/r-ver
-    image_tag: "4.6.1"
+    image_tag: "4.6.2"
     main_file: main.R
 `
     );

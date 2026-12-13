@@ -296,6 +296,21 @@
      */
     let advancedOpen = false;
 
+    /**
+     * Opt-in keyed hashing (girder-sivacor#180). Off by default: the TRO is
+     * then plain sha256 throughout and there is no key to keep.
+     *
+     * Remembered in localStorage, unlike the disk request, because the two
+     * fail differently when forgotten. This component is recreated on every
+     * "Delete & Try Again" and reload, while the steps come back from
+     * localStorage -- so a retry looks like the previous run. A forgotten disk
+     * request fails loudly; a forgotten switch runs to success and signs a TRO
+     * holding plain sha256 fingerprints of the data .sivacorignore removed,
+     * which cannot be undone. Remembering it when it is not needed costs one
+     * extra key file.
+     */
+    let keyedHashing = false;
+
     // Only ever opens, never closes: a user who folds the panel back over a
     // standing problem has said what they want, and re-opening on the next
     // keystroke would be a fight. `volumeProblem` is still enforced at submit,
@@ -333,6 +348,10 @@
         const secretCount = Object.keys(filledSecrets(jobSecrets)).length;
         if (secretCount > 0) {
             parts.push(`${secretCount} secret${secretCount === 1 ? "" : "s"}`);
+        }
+        // Only when on, like disk: off is the default and needs no mention.
+        if (keyedHashing) {
+            parts.push("keyed hashing");
         }
         return parts.length > 0 ? parts.join(" · ") : "defaults";
     })();
@@ -407,6 +426,7 @@
         // workflow-level, and folding it into that array would mean migrating
         // every previously-saved value.
         memoryGb: "sivacor_worker_size",
+        keyedHashing: "sivacor_keyed_hashing",
     };
 
     /**
@@ -547,6 +567,23 @@
         volumeQuota = quota && !targeted ? { ...quota, enabled: false } : quota;
     }
 
+    function loadKeyedHashing() {
+        try {
+            keyedHashing =
+                localStorage.getItem(STORAGE_KEYS.keyedHashing) === "true";
+        } catch (error) {
+            console.warn("Failed to load the keyed-hashing choice:", error);
+        }
+    }
+
+    function saveKeyedHashing(on: boolean) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.keyedHashing, String(on));
+        } catch (error) {
+            console.warn("Failed to save the keyed-hashing choice:", error);
+        }
+    }
+
     function saveWorkerSize() {
         try {
             localStorage.setItem(
@@ -567,7 +604,16 @@
         saveWorkerSize();
     }
 
+    // Both values, off included: switching it off is a choice to remember
+    // too. An import writes through here like a click does.
+    $: if (!isInitializing) {
+        saveKeyedHashing(keyedHashing);
+    }
+
     onMount(async () => {
+        // First and synchronous, while `isInitializing` still holds back the
+        // save above.
+        loadKeyedHashing();
         // Before the images, so `isInitializing` still covers it and settling
         // on a remembered rung does not immediately write it back. In parallel
         // with the quota: two independent reads of two different endpoints, and
@@ -709,6 +755,11 @@
         if (typeof definition.resources?.disk_gb === "number") {
             requestedDiskGb = definition.resources.disk_gb;
         }
+        // Same rule again: a file that does not mention it leaves the toggle
+        // alone. One that says false does turn it off -- that is a statement.
+        if (typeof definition.keyed_hashing === "boolean") {
+            keyedHashing = definition.keyed_hashing;
+        }
         // Unfold Advanced whenever the file spoke to something inside it. The
         // digest in the summary would report the imported values either way,
         // but an import is a deliberate act by the user about these fields
@@ -717,6 +768,7 @@
             (typeof definition.resources?.memory_gb === "number" &&
                 workerSizes.length > 0) ||
             typeof definition.resources?.disk_gb === "number" ||
+            definition.keyed_hashing === true ||
             (definition.env_secrets ?? []).length > 0
         ) {
             advancedOpen = true;
@@ -943,6 +995,7 @@
                 secrets,
                 selectedMemoryGb,
                 requestedDiskGb,
+                keyedHashing,
             );
             jobId = response._id || "N/A";
             jobStatusMessage = `Job successfully started! Job ID: ${jobId}`;
@@ -1525,6 +1578,51 @@
                         </button>
                     </div>
                 {/each}
+            </div>
+
+            <!-- Keyed hashing (girder-sivacor#180). Workflow-level like the
+                 panels above: one key per submission, used by every
+                 arrangement. The same switch as Net Isolation, since it is the
+                 same kind of choice -- off or on, nothing to type. -->
+            <div
+                class="resources-section"
+                role="group"
+                aria-labelledby="keyed-hashing-section-title"
+            >
+                <div class="resources-header">
+                    <span
+                        class="material-icons resources-icon"
+                        aria-hidden="true">key</span
+                    >
+                    <span
+                        class="resources-label"
+                        id="keyed-hashing-section-title">Keyed Hashing</span
+                    >
+                    <span class="resources-hint">Applies to all steps</span>
+                </div>
+                <div class="resources-body keyed-hashing-body">
+                    <label class="toggle-switch">
+                        <input
+                            type="checkbox"
+                            id="keyed-hashing-toggle"
+                            bind:checked={keyedHashing}
+                            disabled={isJobRunning}
+                            aria-labelledby="keyed-hashing-section-title"
+                            aria-describedby="keyed-hashing-hint"
+                        />
+                        <span class="toggle-slider" aria-hidden="true"></span>
+                    </label>
+                    <div class="input-hint" id="keyed-hashing-hint">
+                        For packages with confidential data that
+                        <code>.sivacorignore</code> removes. Every file is
+                        fingerprinted with a secret key you receive, so
+                        nobody without it can confirm a guess about what a
+                        removed file contained. Anyone can still check the
+                        published package.
+                        Leave off for standard SHA-256 fingerprints and no key
+                        to keep.
+                    </div>
+                </div>
             </div>
 
             </details>
@@ -2424,6 +2522,22 @@
        over the select. */
     .resources-body .input-hint {
         margin: var(--md-spacing-sm) 0 0 0;
+    }
+
+    /* Switch and its explanation side by side: the hint is the only label the
+       switch has besides the section title. */
+    .keyed-hashing-body {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--md-spacing-md);
+    }
+
+    .keyed-hashing-body .toggle-switch {
+        flex-shrink: 0;
+    }
+
+    .resources-body.keyed-hashing-body .input-hint {
+        margin: 0;
     }
 
     /* Narrow, and inline with its unit: a disk request is two or three digits,

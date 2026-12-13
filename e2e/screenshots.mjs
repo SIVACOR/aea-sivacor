@@ -29,6 +29,7 @@ import {
     submitJob,
     resetToRunner,
     openAdvanced,
+    setKeyedHashing,
     getMemberToken,
     waitTerminal,
     API,
@@ -230,7 +231,7 @@ async function phaseRun() {
         // One configured step, with the import panel visible above it.
         await page.selectOption('select[id^="image-select-"]', 'rocker/r-ver');
         await page.waitForTimeout(400);
-        await page.selectOption('select[id^="tag-select-"]', '4.6.1');
+        await page.selectOption('select[id^="tag-select-"]', '4.6.2');
         await page.fill('input[id^="execution-file-"]', 'main.R');
         await page.waitForTimeout(500);
         await shotOf(page, '.config-section, form, .runner-card', 'sivacor-image-choice-chained.png');
@@ -359,6 +360,16 @@ async function phaseAdvanced() {
             await page.waitForTimeout(700);
         }
         await shotOf(page, 'details.advanced-section', 'sivacor-advanced-panel.png');
+        // Its own close-up, switched on: the docs' Keyed Hashing section
+        // shows what the switch looks like when used, and the panel shot
+        // above has to stay at the defaults.
+        await setKeyedHashing(page, true);
+        await shotOf(
+            page,
+            '[aria-labelledby="keyed-hashing-section-title"]',
+            'sivacor-keyed-hashing.png'
+        );
+        await setKeyedHashing(page, false);
     } finally {
         for (const [key, value] of Object.entries(original)) {
             await setSetting(key, value, token).catch(() => {});
