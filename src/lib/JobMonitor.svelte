@@ -217,6 +217,12 @@
             ? (latestSubmission.meta.requested_disk_gb as number)
             : null;
 
+    // Whether the submission opted in to keyed hashing (girder-sivacor#180),
+    // written to the folder by prepare_submission. Only true is exported:
+    // false is the default, and a folder from before the option existed has
+    // no key at all.
+    $: keyedHashing = latestSubmission?.meta?.keyed_hashing === true;
+
     // File type mappings for downloadable files
     const FILE_TYPE_LABELS = {
         sig_file_id: { label: "TRS Signature", success: true },
@@ -503,6 +509,13 @@
                 );
             }
             header.push("");
+        }
+        if (keyedHashing) {
+            header.push(
+                "# Fingerprint every file with a secret per-submission key.",
+                "keyed_hashing: true",
+                "",
+            );
         }
         header.push("stages:");
 

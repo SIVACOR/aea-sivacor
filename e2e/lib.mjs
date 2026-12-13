@@ -354,6 +354,19 @@ export async function openAdvanced(page) {
 }
 
 /**
+ * Set the keyed-hashing switch in Advanced. The checkbox itself is hidden under
+ * its slider (zero-size, like Net Isolation's), so it is the slider that gets
+ * clicked -- as a user would -- and only when the state has to change.
+ */
+export async function setKeyedHashing(page, on) {
+    const box = page.locator('#keyed-hashing-toggle');
+    if ((await box.isChecked()) !== on) {
+        await page.locator('label.toggle-switch:has(#keyed-hashing-toggle) .toggle-slider').click();
+        await page.waitForTimeout(200);
+    }
+}
+
+/**
  * Drive the full runner form. Returns the job id from the submit_job RESPONSE,
  * not from the DOM -- when the monitor is the thing under test, the DOM is not
  * a trustworthy source for which job was actually created.
@@ -362,7 +375,7 @@ export async function submitJob(page, opts = {}) {
     const {
         zip = makePackage(),
         image = 'rocker/r-ver',
-        tag = '4.6.1',
+        tag = '4.6.2',
         mainFile = 'main.R',
         // Leave the step fields alone -- use when an imported workflow has
         // already filled them and overwriting would defeat the point.
@@ -376,6 +389,9 @@ export async function submitJob(page, opts = {}) {
         // Pass '' to clear a field an imported workflow filled in. The control
         // is absent unless the deployment offers volumes at all.
         diskGb = null,
+        // Turn the keyed-hashing switch on (true) or off (false). null leaves
+        // it as the form has it, which is off unless an import set it.
+        keyedHashing = null,
     } = opts;
 
     await page.setInputFiles('#file-input', zip);
@@ -393,7 +409,10 @@ export async function submitJob(page, opts = {}) {
     // scenario that wants a different one has to be able to say so. The picker
     // is absent when the server has no catalogue endpoint, which must not be a
     // failure here.
-    if (memoryGb !== null || diskGb !== null) await openAdvanced(page);
+    if (memoryGb !== null || diskGb !== null || keyedHashing !== null) {
+        await openAdvanced(page);
+    }
+    if (keyedHashing !== null) await setKeyedHashing(page, keyedHashing);
     if (memoryGb !== null && (await page.locator('#worker-size-select').count())) {
         await page.selectOption('#worker-size-select', String(memoryGb));
     }

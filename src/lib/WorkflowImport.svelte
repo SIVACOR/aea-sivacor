@@ -476,8 +476,9 @@ resources:${
 }`
     }`}</pre>
             <p>
-                <code>network_isolation</code>, <code>env_secrets</code> and
-                <code>resources</code> are optional. A file with no
+                <code>network_isolation</code>, <code>env_secrets</code>,
+                <code>resources</code> and <code>keyed_hashing</code> (true or
+                false) are optional. A file with no
                 <code>resources</code> block leaves the worker size and disk as
                 chosen below.
                 {#if exampleDiskGb !== null}
