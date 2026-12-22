@@ -10,7 +10,7 @@
                 Back to SIVACOR
             </a>
             <h1>Privacy Policy</h1>
-            <p class="last-updated">Last updated: 20 September 2026</p>
+            <p class="last-updated">Last updated: 22 December 2026</p>
         </header>
 
         <section>
@@ -78,6 +78,31 @@
                         <td>Your Girder user record (deleted with your account)</td>
                     </tr>
                     <tr>
+                        <td>
+                            Connected AI assistants (see section 5): which app you
+                            connected, its name, the permission you approved, and
+                            when you approved and last renewed it
+                        </td>
+                        <td>Recorded when you approve an app on the consent screen</td>
+                        <td
+                            >Girder backend, until you disconnect the app or delete
+                            your account</td
+                        >
+                    </tr>
+                    <tr>
+                        <td>Access and refresh tokens for a connected app</td>
+                        <td>Issued to the app when you approve it</td>
+                        <td
+                            >Held by the app; Girder backend keeps access tokens for
+                            1 hour and refresh tokens only as a hash (see section 6)</td
+                        >
+                    </tr>
+                    <tr>
+                        <td>Whether a submission was made through an AI assistant</td>
+                        <td>Recorded when the submission is made</td>
+                        <td>Girder backend, deleted with the submission</td>
+                    </tr>
+                    <tr>
                         <td
                             >Server access logs (IP address, request metadata)</td
                         >
@@ -99,7 +124,9 @@
                     <strong>Contract performance (Article 6(1)(b)):</strong> Processing
                     your account details, authentication token, uploaded files, and
                     sending job-result notifications is necessary to provide the
-                    SIVACOR service you have requested.
+                    SIVACOR service you have requested. So is keeping the record
+                    of an AI assistant you have chosen to connect, and its tokens:
+                    without them it cannot act for you.
                 </li>
                 <li>
                     <strong>Legitimate interests (Article 6(1)(f)):</strong> Server
@@ -145,6 +172,11 @@
                     submission.
                 </li>
                 <li>
+                    If you connect an AI assistant, to let it act for you within
+                    the permission you approved, and to limit how many
+                    submissions it can make in an hour.
+                </li>
+                <li>
                     To detect and investigate security incidents via server
                     logs.
                 </li>
@@ -176,6 +208,38 @@
                     own privacy policy governs that interaction. We receive and store
                     only your ORCID iD and the email address your ORCID profile makes
                     available.
+                </li>
+                <li>
+                    <strong>AI assistants you connect (for example Claude):</strong>
+                    You can connect an AI assistant to SIVACOR so that it can
+                    work with your submissions for you. It can do only what the
+                    consent screen showed when you approved it: list the
+                    software environments and your limits, see the packages you
+                    have uploaded, submit one, follow and cancel your
+                    submissions, and read their results. It acts as you, so it
+                    cannot reach anything you could not.
+                    <strong
+                        >What SIVACOR returns to the assistant is sent to that
+                        assistant's provider</strong
+                    >
+                    and is governed by the provider's own privacy policy, not
+                    this one. That includes the names and sizes of the files you
+                    uploaded, the titles of your submissions (which contain your
+                    name), their progress and error messages, your job logs and
+                    the output your analysis printed, and the signed
+                    certificate (TRO), which lists the files in your package.
+                    This transfer happens because you connected the assistant
+                    and asked it to act; we do not initiate it, and we send
+                    nothing to an assistant you have not connected. An assistant
+                    can never set secrets (such as API keys for your analysis)
+                    or delete a submission, and it is never given the secret
+                    key behind a TRO's keyed hashes; those stay in this web
+                    interface. To disconnect an assistant, open your account
+                    page at
+                    <a href="https://girder.sivacor.org">girder.sivacor.org</a>
+                    and use its <strong>Connected apps</strong> tab, or ask us
+                    at
+                    <a href="mailto:support@sivacor.org">support@sivacor.org</a>.
                 </li>
                 <li>
                     <strong>Infrastructure providers:</strong> The service runs on
@@ -224,6 +288,18 @@
                     >
                     Stored only in your browser. Clear your browser storage at any
                     time to remove it.
+                </li>
+                <li>
+                    <strong>Connected AI assistants and their tokens:</strong> The
+                    record of a connection is kept until you disconnect the app
+                    or delete your account. An access token expires after 1 hour.
+                    A refresh token, which lets the app get a new access token
+                    without asking you again, is replaced each time it is used,
+                    expires 30 days after its last use and at most 90 days after
+                    you signed in, and is stored only as a hash. Disconnecting an
+                    app deletes its connection and every token at once; for up
+                    to a minute afterwards an app may still complete a request
+                    already in progress.
                 </li>
                 <li>
                     <strong>Server access logs:</strong> Retained in accordance with
@@ -368,6 +444,17 @@
                     <strong><code>girderToken</code> (cookie):</strong> Keeps you
                     logged in for up to 7 days. Strictly necessary for the service
                     to function.
+                </li>
+                <li>
+                    <strong
+                        ><code>__Host-mcp_auth_browser</code> (cookie, on
+                        <code>girder.sivacor.org</code>):</strong
+                    >
+                    Set only while you sign in to connect an AI assistant, and
+                    expires after 15 minutes. It holds a random identifier that
+                    ties the sign-in to your browser, so that nobody else can
+                    finish it for you; we store only a hash of it. Strictly
+                    necessary for that sign-in.
                 </li>
                 <li>
                     <strong
